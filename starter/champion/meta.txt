@@ -1,0 +1,5 @@
+champion: W3_b48_lr3e3 (BPE-1024 + AdamW cosine lr3e-3 + batch 48)
+bpb: 1.6926
+n_params: 1585600
+tokenizer: toks/tok_1024.json
+train_args: --optimizer adamw --schedule cosine --lr 3e-3 --min_lr 1e-4 --warmup 100 --wd 0.1 --clip 1.0 --batch 48 --block_size 128

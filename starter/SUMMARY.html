@@ -1,0 +1,71 @@
+<!-- DRAFT: final config + numbers filled in after the last run. -->
+<title>2,000-Step LLM Speedrun — Summary</title>
+<style>
+  :root{color-scheme:light dark}
+  body{max-width:920px;margin:0 auto;padding:2rem 1.2rem;
+       font:16px/1.6 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+  h1{font-size:1.7rem;margin:0 0 .2rem} h2{font-size:1.25rem;margin:2rem 0 .6rem;
+     border-bottom:1px solid #8884;padding-bottom:.2rem}
+  code{background:#8882;padding:.1em .35em;border-radius:4px;font-size:.9em}
+  table{border-collapse:collapse;width:100%;margin:.6rem 0;font-size:.92rem}
+  th,td{border:1px solid #8884;padding:.35rem .5rem;text-align:left}
+  th{background:#8881}
+  .big{font-size:2.1rem;font-weight:700}
+  .good{color:#1a9850;font-weight:700}
+  .card{border:1px solid #8884;border-radius:10px;padding:1rem 1.2rem;margin:1rem 0;background:#8881}
+  .muted{opacity:.75}
+  .split{display:flex;gap:1rem;flex-wrap:wrap}
+  .split>div{flex:1;min-width:220px}
+</style>
+
+<h1>2,000-Step LLM Speedrun</h1>
+<p class="muted">GPT-style byte-BPE language model, ≤2000 steps, ≤2M params, CPU only.
+Metric: bits-per-byte (bpb) on held-out text — lower is better.</p>
+
+<div class="card split">
+  <div><div class="muted">Baseline (starter)</div><div class="big">2.3718</div><div class="muted">byte tokenizer, 1.34M params</div></div>
+  <div><div class="muted">Final (this submission)</div><div class="big good">__FINAL_BPB__</div><div class="muted">__FINAL_DESC__</div></div>
+  <div><div class="muted">Improvement</div><div class="big good">__DELTA_PCT__</div><div class="muted">lower bpb</div></div>
+</div>
+
+<h2>Final architecture &amp; hyperparameters</h2>
+<table>
+<tr><th>Component</th><th>Choice</th><th>Why</th></tr>
+<tr><td>Tokenizer</td><td>__TOK__</td><td>Byte-level BPE trained on the corpus; Devanagari-aware pre-tokenizer keeps consonant+matra together. Packs ~2.8 bytes/token vs 1.0 for raw bytes → the fixed window holds far more real context, and bpb's byte-denominator drops. 256 base bytes kept → lossless fallback.</td></tr>
+<tr><td>Model</td><td>__MODEL__</td><td>Decoder-only Transformer (pre-norm, GELU MLP 4×, causal SDPA attention).</td></tr>
+<tr><td>Positions</td><td>__POS__</td><td>__POS_WHY__</td></tr>
+<tr><td>Optimizer</td><td>AdamW (0.9, 0.95), wd 0.1 on matmuls only</td><td>Decoupled weight decay regularizes weight matrices without touching norms/embeddings/biases.</td></tr>
+<tr><td>LR schedule</td><td>__LR__, linear warmup __WU__ → cosine to 1e-4</td><td>Warmup avoids early divergence at high peak LR; cosine decay squeezes convergence into the 2000-step budget.</td></tr>
+<tr><td>Grad clip</td><td>1.0</td><td>Caps rare loss spikes so the high peak LR is safe.</td></tr>
+<tr><td>Batch</td><td>__BATCH__ × __BLOCK__ tokens</td><td>Steps are capped but tokens/step are not. A large batch raises corpus coverage (epochs) and cuts gradient variance — the single biggest optimizer win here.</td></tr>
+<tr><td>Params</td><td>__NPARAMS__ / 2,000,000</td><td>Under the hard cap.</td></tr>
+<tr><td>Steps</td><td>2000 / 2000</td><td>At the cap.</td></tr>
+</table>
+
+<h2>Why this is the best configuration we found</h2>
+<p>__RATIONALE__</p>
+
+<h2>Optimization history (each row is a real <code>evaluate.py</code> run)</h2>
+<p class="muted">Full reasoning per run is in RUNLOG.md. Change one thing, measure dev bpb,
+keep only improvements (no-regression gate).</p>
+__HISTORY_TABLE__
+
+<h2>Parameter budget breakdown</h2>
+__PARAM_TABLE__
+
+<h2>Machine-done vs human-done</h2>
+<div class="split">
+<div class="card"><b>Machine (Claude Code) did</b>
+<ul>
+<li>Wrote all code: BPE tokenizer (incremental trainer + lossless encode/decode), config-driven model with optional RoPE/RMSNorm/SwiGLU, the trainer, and the verify/harness scripts.</li>
+<li>Ran every training + scoring job and recorded the numbers.</li>
+<li>Drafted RUNLOG / NOTES / this page.</li>
+</ul></div>
+<div class="card"><b>Human-directed strategy</b>
+<ul>
+<li>The no-regression protocol: maintain a champion, accept only bpb ≤ champion, revert otherwise.</li>
+<li>The prioritized hypothesis backlog (tokenizer first, then optimizer, then coverage, then reallocation/architecture) and the one-change-at-a-time discipline.</li>
+<li>Reading each loss curve and deciding what to keep, what to reject, and why (e.g. rejecting depth-via-tying and scaled-init because they undertrain in 2000 steps).</li>
+</ul></div>
+</div>
+<p class="muted">Rough split: implementation ~machine, experimental design &amp; judgment ~human-directed.</p>
